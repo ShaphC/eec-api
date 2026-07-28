@@ -2,7 +2,8 @@ const requests = new Map<
   string,
   {
     count: number;
-    timestamp: number;
+    windowStart: number;
+    lastRequest: number;
   }
 >();
 
@@ -10,9 +11,9 @@ const MAX_REQUESTS = 10;
 
 const WINDOW_MS = 60 * 60 * 1000;
 
-export function checkRateLimit(
-  visitorId: string
-) {
+const COOLDOWN_MS = 10_000;
+
+export function checkRateLimit(visitorId: string) {
   const now = Date.now();
 
   const existing = requests.get(visitorId);
@@ -20,31 +21,51 @@ export function checkRateLimit(
   if (!existing) {
     requests.set(visitorId, {
       count: 1,
-      timestamp: now,
+      windowStart: now,
+      lastRequest: now,
     });
 
-    return true;
+    return {
+      allowed: true,
+    };
   }
 
-  const expired =
-    now - existing.timestamp > WINDOW_MS;
-
-  if (expired) {
+  if (now - existing.windowStart > WINDOW_MS) {
     requests.set(visitorId, {
       count: 1,
-      timestamp: now,
+      windowStart: now,
+      lastRequest: now,
     });
 
-    return true;
+    return {
+      allowed: true,
+    };
+  }
+
+  const remainingCooldown =
+    COOLDOWN_MS - (now - existing.lastRequest);
+
+  if (remainingCooldown > 0) {
+    return {
+      allowed: false,
+      reason: "cooldown",
+      retryAfter: Math.ceil(remainingCooldown / 1000),
+    };
   }
 
   if (existing.count >= MAX_REQUESTS) {
-    return false;
+    return {
+      allowed: false,
+      reason: "limit",
+    };
   }
 
   existing.count += 1;
+  existing.lastRequest = now;
 
   requests.set(visitorId, existing);
 
-  return true;
+  return {
+    allowed: true,
+  };
 }

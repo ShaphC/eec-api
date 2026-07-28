@@ -1,8 +1,9 @@
 import { corsHeaders } from "@/lib/cors";
 import { validateApiKey } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rateLimit";
+
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { checkRateLimit } from "@/lib/rateLimit";
 
 const requestSchema = z.object({
   visitorId: z.string().uuid(),
@@ -55,14 +56,30 @@ export async function POST(request: Request) {
 
     const { visitorId, question } = result.data;
 
-    const allowed =
-      checkRateLimit(visitorId);
+    const rateLimit = checkRateLimit(visitorId);
 
-    if (!allowed) {
+    if (!rateLimit.allowed) {
+      if (rateLimit.reason === "cooldown") {
+        return NextResponse.json(
+          {
+            error: `Please wait ${rateLimit.retryAfter} more second${
+              rateLimit.retryAfter === 1 ? "" : "s"
+            } before asking another question.`,
+            code: "COOLDOWN",
+            retryAfter: rateLimit.retryAfter,
+          },
+          {
+            status: 429,
+            headers: corsHeaders(origin),
+          }
+        );
+      }
+
       return NextResponse.json(
         {
           error:
-            "Too many questions. Please try again later.",
+            "You've reached the maximum number of questions. Please try again later.",
+          code: "RATE_LIMIT",
         },
         {
           status: 429,
