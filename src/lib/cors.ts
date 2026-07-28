@@ -14,6 +14,6 @@ export function corsHeaders(origin?: string) {
       "POST, OPTIONS",
 
     "Access-Control-Allow-Headers":
-      "Content-Type, X-API-Key",
+      "Content-Type",
   };
 }

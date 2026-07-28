@@ -1,5 +1,4 @@
 import { corsHeaders } from "@/lib/cors";
-import { validateApiKey } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 import { NextResponse } from "next/server";
@@ -25,18 +24,6 @@ export async function POST(request: Request) {
     request.headers.get("origin") ?? undefined;
 
   try {
-    if (!validateApiKey(request)) {
-      return NextResponse.json(
-        {
-          error: "Unauthorized",
-        },
-        {
-          status: 401,
-          headers: corsHeaders(origin),
-        }
-      );
-    }
-
     const body = await request.json();
 
     const result = requestSchema.safeParse(body);
