@@ -2,6 +2,7 @@ import { corsHeaders } from "@/lib/cors";
 import { validateApiKey } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 const requestSchema = z.object({
   visitorId: z.string().uuid(),
@@ -53,6 +54,22 @@ export async function POST(request: Request) {
     }
 
     const { visitorId, question } = result.data;
+
+    const allowed =
+      checkRateLimit(visitorId);
+
+    if (!allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Too many questions. Please try again later.",
+        },
+        {
+          status: 429,
+          headers: corsHeaders(origin),
+        }
+      );
+    }
 
     console.log("Visitor:", visitorId);
     console.log("Question:", question);
